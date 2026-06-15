@@ -1,0 +1,66 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Definition of the design system. All colors, gradients, fonts, etc should be defined here. 
+All colors MUST be HSL.
+*/
+
+@layer base {
+  :root {
+    --background: 200 20% 8%;
+    --foreground: 140 15% 90%;
+
+    --card: 200 18% 12%;
+    --card-foreground: 140 15% 90%;
+
+    --popover: 200 18% 14%;
+    --popover-foreground: 140 15% 90%;
+
+    --primary: 142 60% 45%;
+    --primary-foreground: 200 20% 8%;
+
+    --secondary: 200 15% 18%;
+    --secondary-foreground: 140 15% 85%;
+
+    --muted: 200 12% 16%;
+    --muted-foreground: 200 10% 55%;
+
+    --accent: 38 90% 55%;
+    --accent-foreground: 200 20% 8%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 200 15% 20%;
+    --input: 200 15% 20%;
+    --ring: 142 60% 45%;
+
+    --radius: 0.75rem;
+
+    --sidebar-background: 200 18% 10%;
+    --sidebar-foreground: 140 15% 85%;
+    --sidebar-primary: 142 60% 45%;
+    --sidebar-primary-foreground: 200 20% 8%;
+    --sidebar-accent: 200 15% 16%;
+    --sidebar-accent-foreground: 140 15% 85%;
+    --sidebar-border: 200 15% 18%;
+    --sidebar-ring: 142 60% 45%;
+
+    --danger: 0 72% 51%;
+    --warning: 38 90% 55%;
+    --success: 142 60% 45%;
+  }
+}
+
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+}

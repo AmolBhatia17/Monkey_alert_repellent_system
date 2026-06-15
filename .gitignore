@@ -1,0 +1,32 @@
+# Python virtual environment
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+*.spec
+
+# Node / React
+node_modules/
+monkey-watch-hub-main/node_modules/
+monkey-watch-hub-main/dist/
+monkey-watch-hub-main/.vite/
+
+# Logs
+server_log.txt
+*.log
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Environment variables
+.env
+.env.local

@@ -1,0 +1,2701 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title> FOCUS AI</title>
+  <meta name="description"
+    content="AI-powered real-time monkey recognition using your camera. Powered by TensorFlow.js and MobileNet." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.15.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.0/dist/mobilenet.min.js"></script>
+  <style>
+    :root {
+      --bg-primary: #121212;
+      --bg-secondary: #1a1a1a;
+      --bg-sidebar: #161616;
+      --bg-card: rgba(255, 255, 255, 0.03);
+      --border: rgba(255, 255, 255, 0.06);
+      --border-glow: rgba(141, 163, 153, 0.4);
+      --accent-sage: #8da399;
+      --accent-sage-dark: #6b7f75;
+      --accent-gold: #c5a059;
+      --accent-gold-dark: #a38245;
+      --accent-red: #b85c5c;
+      --text-primary: #e0e0e0;
+      --text-secondary: #a0a0a0;
+      --text-muted: #5c5c5c;
+      --glow-sage: 0 0 30px rgba(141, 163, 153, 0.2);
+      --glow-gold: 0 0 30px rgba(197, 160, 89, 0.2);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Outfit', sans-serif;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Animated background */
+    body::before {
+      content: '';
+      position: fixed;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(ellipse at 30% 20%, rgba(141, 163, 153, 0.05) 0%, transparent 50%),
+        radial-gradient(ellipse at 70% 80%, rgba(197, 160, 89, 0.04) 0%, transparent 50%),
+        radial-gradient(ellipse at 50% 50%, rgba(255, 255, 255, 0.02) 0%, transparent 60%);
+      animation: bgPulse 8s ease-in-out infinite alternate;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    @keyframes bgPulse {
+      0% {
+        transform: scale(1) rotate(0deg);
+      }
+
+      100% {
+        transform: scale(1.1) rotate(3deg);
+      }
+    }
+
+    /* Floating particles */
+    .particles {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+
+    .particle {
+      position: absolute;
+      width: 2px;
+      height: 2px;
+      background: var(--accent-sage);
+      border-radius: 50%;
+      animation: float linear infinite;
+      opacity: 0;
+    }
+
+    @keyframes float {
+      0% {
+        transform: translateY(100vh) scale(0);
+        opacity: 0;
+      }
+
+      10% {
+        opacity: 0.6;
+      }
+
+      90% {
+        opacity: 0.3;
+      }
+
+      100% {
+        transform: translateY(-10vh) scale(1);
+        opacity: 0;
+      }
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 40px 20px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 40px;
+      animation: slideDown 0.8s ease-out;
+    }
+
+    @keyframes slideDown {
+      from {
+        opacity: 0;
+        transform: translateY(-30px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .header .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(74, 222, 128, 0.1);
+      border: 1px solid rgba(74, 222, 128, 0.3);
+      color: var(--accent-green);
+      padding: 5px 14px;
+      border-radius: 50px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+
+    .header .badge::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      background: var(--accent-green);
+      border-radius: 50%;
+      animation: blink 1.5s ease-in-out infinite;
+    }
+
+    @keyframes blink {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.2;
+      }
+    }
+
+    .header h1 {
+      font-size: clamp(2.5rem, 6vw, 4rem);
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--accent-sage) 0%, var(--accent-gold) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.1;
+      margin-bottom: 12px;
+    }
+
+    .header p {
+      color: var(--text-secondary);
+      font-size: 1.1rem;
+      font-weight: 300;
+      max-width: 500px;
+      margin: 0 auto;
+      line-height: 1.6;
+    }
+
+    /* Main card */
+    .card {
+      width: 100%;
+      max-width: 720px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 32px;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      animation: fadeIn 0.8s ease-out 0.2s both;
+      transition: box-shadow 0.5s ease;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Video feed */
+    .video-wrapper {
+      position: relative;
+      width: 100%;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #060b18;
+      aspect-ratio: 16/9;
+      border: 1px solid var(--border);
+      margin-bottom: 24px;
+    }
+
+    /* ─── Quadrant Grid Overlay (always shown when camera active) ─────── */
+    .quadrant-grid {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+    }
+
+    .quadrant-grid.active {
+      display: block;
+    }
+
+    /* Centre cross-hair dividers */
+    .qg-hline {
+      position: absolute;
+      top: 50%;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25) 20%, rgba(255, 255, 255, 0.25) 80%, transparent);
+      transform: translateY(-50%);
+    }
+
+    .qg-vline {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.25) 20%, rgba(255, 255, 255, 0.25) 80%, transparent);
+      transform: translateX(-50%);
+    }
+
+    /* Centre crosshair dot */
+    .qg-center {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.35);
+      transform: translate(-50%, -50%);
+    }
+
+    /* Individual quadrant cells */
+    .qcell {
+      position: absolute;
+      width: 50%;
+      height: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: flex-start;
+      padding: 8px 10px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      opacity: 0.5;
+      color: rgba(255, 255, 255, 0.6);
+      transition: background 0.35s, opacity 0.35s, border-color 0.35s;
+      border: 1px solid transparent;
+      box-sizing: border-box;
+    }
+
+    .qcell.q1 {
+      top: 0;
+      left: 0;
+      align-items: flex-start;
+      justify-content: flex-start;
+    }
+
+    .qcell.q2 {
+      top: 0;
+      right: 0;
+      align-items: flex-end;
+      justify-content: flex-start;
+    }
+
+    .qcell.q3 {
+      bottom: 0;
+      left: 0;
+      align-items: flex-start;
+      justify-content: flex-end;
+    }
+
+    .qcell.q4 {
+      bottom: 0;
+      right: 0;
+      align-items: flex-end;
+      justify-content: flex-end;
+    }
+
+    .qcell .qlabel-id {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: rgba(255, 255, 255, 0.7);
+    }
+
+    .qcell .qlabel-dir {
+      font-size: 0.65rem;
+      color: rgba(255, 255, 255, 0.45);
+      margin-top: 2px;
+    }
+
+    .qcell .qlabel-srv {
+      font-size: 0.6rem;
+      color: rgba(255, 255, 255, 0.3);
+      margin-top: 1px;
+    }
+
+    /* Highlighted active quadrant */
+    .qcell.active-q {
+      background: rgba(74, 222, 128, 0.13);
+      border-color: rgba(74, 222, 128, 0.5);
+      opacity: 1;
+      animation: qPulse 0.9s ease-in-out infinite alternate;
+    }
+
+    .qcell.active-q .qlabel-id {
+      color: var(--accent-green);
+    }
+
+    .qcell.active-q .qlabel-dir {
+      color: rgba(74, 222, 128, 0.8);
+    }
+
+    .qcell.active-q .qlabel-srv {
+      color: rgba(74, 222, 128, 0.6);
+    }
+
+    @keyframes qPulse {
+      from {
+        background: rgba(74, 222, 128, 0.08);
+      }
+
+      to {
+        background: rgba(74, 222, 128, 0.22);
+      }
+    }
+
+    /* HUD: coordinate readout pinned top-left */
+    .coord-hud {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(5, 10, 25, 0.82);
+      border: 1px solid rgba(74, 222, 128, 0.35);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 0.72rem;
+      font-family: 'Courier New', monospace;
+      color: var(--accent-green);
+      display: none;
+      z-index: 15;
+      backdrop-filter: blur(6px);
+      line-height: 1.7;
+    }
+
+    .coord-hud.show {
+      display: block;
+    }
+
+    .coord-hud .ch-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .coord-hud .ch-label {
+      color: rgba(255, 255, 255, 0.4);
+      font-size: 0.65rem;
+      min-width: 22px;
+    }
+
+    .coord-hud .ch-val {
+      color: var(--accent-green);
+      font-weight: 700;
+    }
+
+    .coord-hud .ch-quad {
+      color: #facc15;
+      font-weight: 800;
+      font-size: 0.78rem;
+    }
+
+    /* Monkey position dot (crosshair) */
+    .monkey-dot {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid var(--accent-green);
+      box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.25), 0 0 16px var(--accent-green);
+      transform: translate(-50%, -50%);
+      display: none;
+      z-index: 12;
+      pointer-events: none;
+    }
+
+    .monkey-dot::before,
+    .monkey-dot::after {
+      content: '';
+      position: absolute;
+      background: var(--accent-green);
+    }
+
+    .monkey-dot::before {
+      width: 2px;
+      height: 10px;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    .monkey-dot::after {
+      height: 2px;
+      width: 10px;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    @keyframes dotPop {
+      from {
+        transform: translate(-50%, -50%) scale(0);
+        opacity: 0;
+      }
+
+      to {
+        transform: translate(-50%, -50%) scale(1);
+        opacity: 1;
+      }
+    }
+
+    .monkey-dot.show {
+      display: block;
+      animation: dotPop 0.25s ease;
+    }
+
+    /* Quadrant name badge at bottom-centre */
+    .quadrant-badge {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(5, 10, 25, 0.88);
+      border: 1px solid rgba(74, 222, 128, 0.55);
+      color: var(--accent-green);
+      padding: 5px 16px;
+      border-radius: 50px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+      display: none;
+      z-index: 14;
+      backdrop-filter: blur(8px);
+    }
+
+    .quadrant-badge.show {
+      display: block;
+    }
+
+    /* ─── Coordinate Info Panel (below the video) ──────────────────────── */
+    .coord-panel {
+      display: none;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(74, 222, 128, 0.25);
+      border-radius: 14px;
+      padding: 16px 20px;
+      margin-bottom: 20px;
+      gap: 0;
+    }
+
+    .coord-panel.visible {
+      display: block;
+    }
+
+    .coord-panel-title {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--accent-green);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .coord-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .coord-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 10px 12px;
+      text-align: center;
+      transition: border-color 0.3s, background 0.3s;
+    }
+
+    .coord-box.active {
+      border-color: rgba(74, 222, 128, 0.5);
+      background: rgba(74, 222, 128, 0.07);
+    }
+
+    .coord-box .cb-label {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+
+    .coord-box .cb-val {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      font-family: 'Courier New', monospace;
+    }
+
+    .coord-box.active .cb-val {
+      color: var(--accent-green);
+    }
+
+    .coord-box .cb-sub {
+      font-size: 0.62rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .coord-box.active .cb-sub {
+      color: rgba(74, 222, 128, 0.6);
+    }
+
+    /* Quadrant diagram */
+    .quad-diagram {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 4px;
+      width: 100%;
+      aspect-ratio: 16/7;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .qd-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 4px;
+      padding: 4px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      transition: background 0.3s, color 0.3s;
+      gap: 2px;
+    }
+
+    .qd-cell span {
+      font-size: 0.6rem;
+      font-weight: 400;
+    }
+
+    .qd-cell.active {
+      background: rgba(74, 222, 128, 0.15);
+      color: var(--accent-green);
+      animation: qPulse 0.9s ease-in-out infinite alternate;
+    }
+
+    .qd-cell.active span {
+      color: rgba(74, 222, 128, 0.7);
+    }
+
+    #camera-feed {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transform: scaleX(-1);
+      /* mirror effect */
+    }
+
+    .video-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      color: var(--text-muted);
+    }
+
+    .video-placeholder .icon {
+      font-size: 4rem;
+      opacity: 0.4;
+    }
+
+    .video-placeholder p {
+      font-size: 0.95rem;
+      font-weight: 400;
+    }
+
+    /* Scanning line overlay */
+    .scan-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+    }
+
+    .scan-overlay.active {
+      display: block;
+    }
+
+    .scan-line {
+      position: absolute;
+      width: 100%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent-green), transparent);
+      box-shadow: 0 0 10px var(--accent-green), 0 0 20px var(--accent-green);
+      animation: scanDown 2s ease-in-out infinite;
+      top: 0;
+    }
+
+    @keyframes scanDown {
+      0% {
+        top: 0%;
+        opacity: 1;
+      }
+
+      50% {
+        top: 100%;
+        opacity: 1;
+      }
+
+      100% {
+        top: 0%;
+        opacity: 1;
+      }
+    }
+
+    /* Corner brackets */
+    .bracket {
+      position: absolute;
+      width: 30px;
+      height: 30px;
+      border-color: var(--accent-green);
+      border-style: solid;
+      opacity: 0;
+      transition: opacity 0.4s;
+    }
+
+    .scan-overlay.active .bracket {
+      opacity: 0.8;
+    }
+
+    .bracket.tl {
+      top: 12px;
+      left: 12px;
+      border-width: 2px 0 0 2px;
+    }
+
+    .bracket.tr {
+      top: 12px;
+      right: 12px;
+      border-width: 2px 2px 0 0;
+    }
+
+    .bracket.bl {
+      bottom: 12px;
+      left: 12px;
+      border-width: 0 0 2px 2px;
+    }
+
+    .bracket.br {
+      bottom: 12px;
+      right: 12px;
+      border-width: 0 2px 2px 0;
+    }
+
+    /* Result badge on video */
+    .result-badge {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 18px;
+      border-radius: 50px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+      display: none;
+      animation: popIn 0.3s ease;
+    }
+
+    @keyframes popIn {
+      from {
+        transform: translateX(-50%) scale(0.7);
+        opacity: 0;
+      }
+
+      to {
+        transform: translateX(-50%) scale(1);
+        opacity: 1;
+      }
+    }
+
+    .result-badge.show {
+      display: block;
+    }
+
+    .result-badge.monkey {
+      background: rgba(74, 222, 128, 0.2);
+      border: 1px solid var(--accent-green);
+      color: var(--accent-green);
+    }
+
+    .result-badge.not-monkey {
+      background: rgba(248, 113, 113, 0.2);
+      border: 1px solid var(--accent-red);
+      color: var(--accent-red);
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 24px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 28px;
+      border-radius: 12px;
+      font-family: 'Outfit', sans-serif;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.25s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.1);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .btn:hover::after {
+      opacity: 1;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn:disabled:hover::after {
+      opacity: 0;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-sage-dark), var(--accent-sage));
+      color: #0a0f1e;
+      box-shadow: 0 4px 20px rgba(74, 222, 128, 0.3);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      box-shadow: 0 6px 28px rgba(74, 222, 128, 0.5);
+      transform: translateY(-2px);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-primary);
+      border-color: rgba(255, 255, 255, 0.15);
+    }
+
+    .btn-danger {
+      background: rgba(248, 113, 113, 0.1);
+      color: var(--accent-red);
+      border: 1px solid rgba(248, 113, 113, 0.3);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: rgba(248, 113, 113, 0.2);
+    }
+
+    /* Result display */
+    .result-panel {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 24px;
+      margin-bottom: 20px;
+      min-height: 100px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.4s, box-shadow 0.4s;
+    }
+
+    .result-panel.monkey-detected {
+      border-color: rgba(74, 222, 128, 0.5);
+      box-shadow: var(--glow-green);
+    }
+
+    .result-panel.not-detected {
+      border-color: rgba(248, 113, 113, 0.4);
+      box-shadow: var(--glow-red);
+    }
+
+    .result-idle {
+      text-align: center;
+      color: var(--text-muted);
+    }
+
+    .result-idle .emoji {
+      font-size: 2rem;
+      margin-bottom: 8px;
+      display: block;
+    }
+
+    .result-idle p {
+      font-size: 0.9rem;
+    }
+
+    .result-content {
+      width: 100%;
+    }
+
+    .result-verdict {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .verdict-icon {
+      font-size: 3rem;
+      animation: bounceIn 0.5s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+    }
+
+    @keyframes bounceIn {
+      from {
+        transform: scale(0);
+        opacity: 0;
+      }
+
+      to {
+        transform: scale(1);
+        opacity: 1;
+      }
+    }
+
+    .verdict-text h2 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .verdict-text h2.is-monkey {
+      color: var(--accent-green);
+    }
+
+    .verdict-text h2.not-monkey {
+      color: var(--accent-red);
+    }
+
+    .verdict-text p {
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    /* Confidence bars */
+    .predictions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .prediction-item {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .prediction-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+    }
+
+    .prediction-label {
+      color: var(--text-secondary);
+      font-weight: 500;
+      text-transform: capitalize;
+    }
+
+    .prediction-prob {
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .prediction-bar-bg {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .prediction-bar-fill {
+      height: 100%;
+      border-radius: 6px;
+      transition: width 0.6s cubic-bezier(0.25, 1, 0.5, 1);
+      background: linear-gradient(90deg, var(--accent-sage-dark), var(--accent-sage));
+    }
+
+    .prediction-bar-fill.secondary {
+      background: linear-gradient(90deg, #1d4ed8, #60a5fa);
+    }
+
+    /* Status bar */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .status-dot.ready {
+      background: var(--accent-green);
+      animation: blink 2s infinite;
+    }
+
+    .status-dot.loading {
+      background: var(--accent-yellow);
+      animation: spin 1s linear infinite;
+    }
+
+    .status-dot.error {
+      background: var(--accent-red);
+    }
+
+    .status-dot.camera {
+      background: var(--accent-sage);
+      animation: blink 1.5s infinite;
+    }
+
+    @keyframes spin {
+      0% {
+        box-shadow: 0 -4px 0 var(--accent-yellow);
+      }
+
+      25% {
+        box-shadow: 4px 0 0 var(--accent-yellow);
+      }
+
+      50% {
+        box-shadow: 0 4px 0 var(--accent-yellow);
+      }
+
+      75% {
+        box-shadow: -4px 0 0 var(--accent-yellow);
+      }
+
+      100% {
+        box-shadow: 0 -4px 0 var(--accent-yellow);
+      }
+    }
+
+    /* Loading overlay */
+    .loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 15, 30, 0.95);
+      backdrop-filter: blur(10px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      gap: 24px;
+      transition: opacity 0.5s, visibility 0.5s;
+    }
+
+    .loading-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .loader-ring {
+      width: 80px;
+      height: 80px;
+      border: 3px solid rgba(74, 222, 128, 0.1);
+      border-top-color: var(--accent-green);
+      border-radius: 50%;
+      animation: rotate 1s linear infinite;
+    }
+
+    @keyframes rotate {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .loading-overlay h2 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .loading-overlay p {
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      text-align: center;
+      max-width: 300px;
+    }
+
+    .progress-bar-outer {
+      width: 280px;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .progress-bar-inner {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent-sage-dark), var(--accent-sage));
+      border-radius: 4px;
+      width: 0%;
+      animation: progressAnim 3s ease-out forwards;
+    }
+
+    @keyframes progressAnim {
+      0% {
+        width: 0%;
+      }
+
+      30% {
+        width: 35%;
+      }
+
+      70% {
+        width: 75%;
+      }
+
+      100% {
+        width: 95%;
+      }
+    }
+
+    /* Monkey species info */
+    .info-strip {
+      margin-top: 20px;
+      padding: 14px 20px;
+      background: rgba(74, 222, 128, 0.04);
+      border: 1px solid rgba(74, 222, 128, 0.15);
+      border-radius: 12px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    .info-strip strong {
+      color: var(--accent-green);
+      font-weight: 600;
+    }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      .container {
+        padding: 24px 16px;
+      }
+
+      .card {
+        padding: 20px 16px;
+      }
+
+      .controls {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .btn {
+        justify-content: center;
+      }
+
+      .calib-nudge-row {
+        gap: 6px;
+      }
+
+      .coord-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    /* ═══════════════ CALIBRATION PANEL ═══════════════════════════════════ */
+    .calib-panel {
+      margin-top: 20px;
+      background: rgba(250, 204, 21, 0.03);
+      border: 1px solid rgba(250, 204, 21, 0.2);
+      border-radius: 16px;
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .calib-panel::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(250, 204, 21, 0.6), transparent);
+    }
+
+    .calib-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #facc15;
+      margin-bottom: 16px;
+    }
+
+    .calib-conn-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #475569;
+    }
+
+    .calib-conn-dot.connected {
+      background: var(--accent-sage);
+      animation: blink 2s infinite;
+    }
+
+    .calib-conn-dot.error {
+      background: #f87171;
+    }
+
+    /* Angle readout row */
+    .calib-readout {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .calib-readout-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .calib-readout-box .cr-label {
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+
+    .calib-readout-box .cr-val {
+      font-size: 1.3rem;
+      font-weight: 800;
+      font-family: 'Courier New', monospace;
+      color: #facc15;
+    }
+
+    .calib-readout-box .cr-sub {
+      font-size: 0.6rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .calib-readout-box.laser-on .cr-val {
+      color: #f87171;
+    }
+
+    .calib-readout-box.laser-off .cr-val {
+      color: #475569;
+    }
+
+    /* Turret visual */
+    .calib-turret {
+      width: 80px;
+      height: 80px;
+      position: relative;
+      margin: 0 auto 16px;
+    }
+
+    .calib-turret svg {
+      width: 80px;
+      height: 80px;
+    }
+
+    /* Step size selector */
+    .step-selector {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .step-label {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .step-btn {
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid rgba(250, 204, 21, 0.2);
+      background: transparent;
+      color: var(--text-muted);
+      font-family: 'Outfit', sans-serif;
+      transition: all 0.2s;
+    }
+
+    .step-btn.active {
+      background: rgba(250, 204, 21, 0.12);
+      border-color: rgba(250, 204, 21, 0.5);
+      color: #facc15;
+    }
+
+    .step-btn:hover:not(.active) {
+      border-color: rgba(255, 255, 255, 0.2);
+      color: var(--text-primary);
+    }
+
+    /* Nudge grid */
+    .calib-axes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .calib-axis-block {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .calib-axis-title {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
+    .calib-nudge-row {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .nudge-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      border: 1px solid rgba(250, 204, 21, 0.25);
+      background: rgba(250, 204, 21, 0.06);
+      color: #facc15;
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.18s;
+      user-select: none;
+      font-family: 'Outfit', sans-serif;
+    }
+
+    .nudge-btn:hover {
+      background: rgba(250, 204, 21, 0.18);
+      border-color: rgba(250, 204, 21, 0.6);
+      transform: scale(1.08);
+    }
+
+    .nudge-btn:active {
+      transform: scale(0.94);
+    }
+
+    .nudge-btn.large {
+      width: 52px;
+      height: 52px;
+      font-size: 1.3rem;
+    }
+
+    .nudge-angle-display {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #facc15;
+      min-width: 42px;
+      text-align: center;
+      font-family: 'Courier New', monospace;
+    }
+
+    /* Direct angle input */
+    .calib-direct {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .calib-direct-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .calib-direct-label {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      min-width: 30px;
+    }
+
+    .calib-input {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 7px 10px;
+      color: var(--text-primary);
+      font-size: 0.85rem;
+      font-family: 'Courier New', monospace;
+      font-weight: 700;
+      outline: none;
+      width: 0;
+      transition: border-color 0.2s;
+    }
+
+    .calib-input:focus {
+      border-color: rgba(250, 204, 21, 0.5);
+    }
+
+    .calib-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    /* Action buttons row */
+    .calib-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .calib-btn {
+      flex: 1;
+      min-width: 80px;
+      padding: 10px 0;
+      border-radius: 10px;
+      border: none;
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .calib-btn:active {
+      transform: scale(0.96);
+    }
+
+    .calib-btn.go {
+      background: linear-gradient(135deg, #854d0e, #facc15);
+      color: #0a0f1e;
+    }
+
+    .calib-btn.go:hover {
+      box-shadow: 0 4px 16px rgba(250, 204, 21, 0.35);
+      transform: translateY(-1px);
+    }
+
+    .calib-btn.laser-toggle {
+      background: rgba(248, 113, 113, 0.12);
+      color: #f87171;
+      border: 1px solid rgba(248, 113, 113, 0.3);
+    }
+
+    .calib-btn.laser-toggle.on {
+      background: rgba(248, 113, 113, 0.25);
+      border-color: rgba(248, 113, 113, 0.7);
+      box-shadow: 0 0 12px rgba(248, 113, 113, 0.3);
+    }
+
+    .calib-btn.laser-toggle:hover {
+      background: rgba(248, 113, 113, 0.25);
+    }
+
+    .calib-btn.reset {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-muted);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .calib-btn.reset:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .calib-btn.refresh {
+      background: rgba(96, 165, 250, 0.08);
+      color: var(--accent-blue);
+      border: 1px solid rgba(96, 165, 250, 0.2);
+    }
+
+    .calib-btn.refresh:hover {
+      background: rgba(96, 165, 250, 0.18);
+    }
+
+    /* Keyboard hint */
+    .kbd-hint {
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      text-align: center;
+      margin-top: 12px;
+      line-height: 1.7;
+    }
+
+    .kbd {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-family: monospace;
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      margin: 0 2px;
+    }
+
+    /* Login / Dashboard Structural */
+    .login-wrapper {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: var(--bg-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .login-box {
+      width: 100%;
+      max-width: 400px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      padding: 40px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+      text-align: center;
+    }
+
+    .login-logo {
+      font-size: 3rem;
+      margin-bottom: 20px;
+    }
+
+    .login-header h2 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: var(--text-primary);
+    }
+
+    .login-header p {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      margin-bottom: 30px;
+    }
+
+    .form-group {
+      text-align: left;
+      margin-bottom: 20px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .form-group input {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      color: var(--text-primary);
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .form-group input:focus {
+      border-color: var(--accent-sage);
+    }
+
+    .error-msg {
+      color: var(--accent-red);
+      font-size: 0.85rem;
+      margin-bottom: 20px;
+      display: none;
+    }
+
+    .login-btn {
+      width: 100%;
+      padding: 14px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, var(--accent-sage-dark), var(--accent-sage));
+      color: var(--bg-primary);
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .login-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(141, 163, 153, 0.3);
+    }
+
+    .login-footer {
+      margin-top: 30px;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    /* Top Nav */
+    .top-nav {
+      position: sticky;
+      top: 0;
+      width: 100%;
+      background: rgba(18, 18, 18, 0.8);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 40px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 100;
+    }
+
+    .nav-brand {
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nav-badge {
+      background: rgba(197, 160, 89, 0.15);
+      color: var(--accent-gold);
+      font-size: 0.65rem;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+
+    .nav-user {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .user-role {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .logout-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .logout-btn:hover {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-primary);
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Floating Particles -->
+  <div class="particles" id="particles"></div>
+
+  <div class="loading-overlay hidden" id="loading-overlay">
+    <div class="loader-ring" style="border-top-color: var(--accent-sage);"></div>
+    <h2>🧠 Loading AI Model</h2>
+    <p>Initializing MobileNet neural network — this only takes a moment...</p>
+    <div class="progress-bar-outer">
+      <div class="progress-bar-inner"
+        style="background: linear-gradient(90deg, var(--accent-sage-dark), var(--accent-sage));"></div>
+    </div>
+  </div>
+
+  <!-- Login Screen -->
+  <div id="login-container" class="login-wrapper">
+    <div class="login-box">
+      <div class="login-header">
+        <div class="login-logo">🐒</div>
+        <h2>FOCUS Dashboard</h2>
+        <p>Please enter your credentials to access the monitoring system.</p>
+      </div>
+      <div class="login-form">
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input type="text" id="username" placeholder="admin" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" placeholder="••••••••">
+        </div>
+        <div id="login-error" class="error-msg">Invalid credentials, please try again.</div>
+        <button class="login-btn" onclick="handleLogin()">Sign In</button>
+      </div>
+      <div class="login-footer">
+        Security System v4.2 | Authorized Personnel Only
+      </div>
+    </div>
+  </div>
+
+  <!-- Dashboard Content (hidden until login) -->
+  <div id="dashboard-content" style="display: none;">
+    <nav class="top-nav">
+      <div class="nav-brand"> FOCUS <span class="nav-badge">LIVE</span></div>
+      <div class="nav-user">
+        <span class="user-role">Administrator</span>
+        <button class="logout-btn" onclick="handleLogout()">Logout</button>
+      </div>
+    </nav>
+
+    <div class="container">
+      <!-- Header -->
+      <div class="header">
+        <div class="badge">🐒 AI Powered</div>
+        <h1>MonkeyVision</h1>
+        <p>Real-time primate detection using deep learning.<br />Point your camera and let AI do the rest.</p>
+      </div>
+
+      <!-- Main Card -->
+      <div class="card" id="main-card">
+
+        <!-- Video Feed -->
+        <div class="video-wrapper" id="video-wrapper">
+          <video id="camera-feed" autoplay playsinline muted></video>
+
+          <!-- Placeholder -->
+          <div class="video-placeholder" id="video-placeholder">
+            <span class="icon">📷</span>
+            <p>Camera feed will appear here</p>
+          </div>
+
+          <!-- Scanning overlay -->
+          <div class="scan-overlay" id="scan-overlay">
+            <div class="scan-line"></div>
+            <div class="bracket tl"></div>
+            <div class="bracket tr"></div>
+            <div class="bracket bl"></div>
+            <div class="bracket br"></div>
+          </div>
+
+          <!-- Quadrant Grid Overlay (shown as soon as camera starts) -->
+          <div class="quadrant-grid" id="quadrant-grid">
+            <div class="qg-hline"></div>
+            <div class="qg-vline"></div>
+            <div class="qg-center"></div>
+            <!-- Q1: Top-Left -->
+            <div class="qcell q1" id="qcell-1">
+              <div class="qlabel-id">Q2 ↖</div>
+              <div class="qlabel-dir">Top-Left</div>
+              <div class="qlabel-srv">Pan← Tilt↑</div>
+            </div>
+            <!-- Q2: Top-Right -->
+            <div class="qcell q2" id="qcell-2">
+              <div class="qlabel-id">Q1 ↗</div>
+              <div class="qlabel-dir">Top-Right</div>
+              <div class="qlabel-srv">Pan→ Tilt↑</div>
+            </div>
+            <!-- Q3: Bottom-Left -->
+            <div class="qcell q3" id="qcell-3">
+              <div class="qlabel-id">Q3 ↙</div>
+              <div class="qlabel-dir">Bottom-Left</div>
+              <div class="qlabel-srv">Pan← Tilt↓</div>
+            </div>
+            <!-- Q4: Bottom-Right -->
+            <div class="qcell q4" id="qcell-4">
+              <div class="qlabel-id">Q4 ↘</div>
+              <div class="qlabel-dir">Bottom-Right</div>
+              <div class="qlabel-srv">Pan→ Tilt↓</div>
+            </div>
+          </div>
+
+          <!-- Coordinate HUD top-left -->
+          <div class="coord-hud" id="coord-hud">
+            <div class="ch-row"><span class="ch-label">X</span><span class="ch-val" id="hud-x">—</span></div>
+            <div class="ch-row"><span class="ch-label">Y</span><span class="ch-val" id="hud-y">—</span></div>
+            <div class="ch-row"><span class="ch-label">Q</span><span class="ch-quad" id="hud-q">—</span></div>
+          </div>
+
+          <!-- Monkey crosshair dot -->
+          <div class="monkey-dot" id="monkey-dot"></div>
+
+          <!-- Quadrant direction badge bottom-centre -->
+          <div class="quadrant-badge" id="quadrant-badge"></div>
+
+          <!-- Result Badge (MONKEY DETECTED / NO MONKEY) -->
+          <div class="result-badge" id="result-badge"></div>
+        </div>
+
+        <!-- Coordinate Info Panel (below the video, shown after detection) -->
+        <div class="coord-panel" id="coord-panel">
+          <div class="coord-panel-title">🎯 Detection Coordinates &amp; Quadrant</div>
+          <div class="coord-grid">
+            <div class="coord-box" id="cb-x">
+              <div class="cb-label">X (px)</div>
+              <div class="cb-val" id="cpx-x">—</div>
+              <div class="cb-sub">Horizontal</div>
+            </div>
+            <div class="coord-box" id="cb-y">
+              <div class="cb-label">Y (px)</div>
+              <div class="cb-val" id="cpx-y">—</div>
+              <div class="cb-sub">Vertical</div>
+            </div>
+            <div class="coord-box" id="cb-q">
+              <div class="cb-label">Quadrant</div>
+              <div class="cb-val" id="cpx-q">—</div>
+              <div class="cb-sub" id="cpx-qlabel">—</div>
+            </div>
+            <div class="coord-box" id="cb-servo">
+              <div class="cb-label">Servo</div>
+              <div class="cb-val" id="cpx-servo">—</div>
+              <div class="cb-sub" id="cpx-servo-sub">Pan / Tilt</div>
+            </div>
+          </div>
+          <!-- Mini quadrant diagram -->
+          <div class="quad-diagram">
+            <div class="qd-cell" id="qd-1">Q1 ↖<span>Top-Left</span></div>
+            <div class="qd-cell" id="qd-2">Q2 ↗<span>Top-Right</span></div>
+            <div class="qd-cell" id="qd-3">Q3 ↙<span>Bot-Left</span></div>
+            <div class="qd-cell" id="qd-4">Q4 ↘<span>Bot-Right</span></div>
+          </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls">
+          <button class="btn btn-primary" id="btn-start-camera" onclick="startCamera()">
+            <span>📷</span> Open Camera
+          </button>
+          <button class="btn btn-primary" id="btn-detect" onclick="detect()" disabled
+            style="background: linear-gradient(135deg, #166534, #22c55e);">
+            <span>🔍</span> Detect Monkey
+          </button>
+          <button class="btn btn-secondary" id="btn-auto" onclick="toggleAuto()" disabled>
+            <span>⚡</span> Auto Mode
+          </button>
+          <button class="btn btn-danger" id="btn-stop" onclick="stopCamera()" disabled>
+            <span>⏹</span> Stop
+          </button>
+        </div>
+
+        <!-- Result Panel -->
+        <div class="result-panel" id="result-panel">
+          <div class="result-idle">
+            <span class="emoji">🐒</span>
+            <p>Open your camera and click <strong>Detect Monkey</strong> to analyze</p>
+          </div>
+        </div>
+
+        <!-- Status Bar -->
+        <div class="status-bar">
+          <div class="status-dot" id="status-dot"></div>
+          <span id="status-text">Loading AI model...</span>
+        </div>
+
+        <!-- ═══════ CALIBRATION PANEL ═══════════════════════════════════════ -->
+        <div class="calib-panel">
+          <div class="calib-title">
+            🔴 Laser Turret Calibration
+            <div class="calib-conn-dot" id="calib-conn-dot"></div>
+            <span id="calib-conn-label"
+              style="font-size:0.65rem; color:var(--text-muted); margin-left:-4px; text-transform:none; letter-spacing:0;">Checking...</span>
+          </div>
+
+          <!-- Live pulse-width readout -->
+          <div class="calib-readout">
+            <div class="calib-readout-box">
+              <div class="cr-label">Pan µs (Pin&nbsp;5)</div>
+              <div class="cr-val" id="cr-pan">1500</div>
+              <div class="cr-sub">600– 2400 µs · Centre=1500</div>
+            </div>
+            <div class="calib-readout-box">
+              <div class="cr-label">Tilt µs (Pin&nbsp;3)</div>
+              <div class="cr-val" id="cr-tilt">2000</div>
+              <div class="cr-sub">±15° · 1835–2165 µs · Centre=2000</div>
+            </div>
+            <div class="calib-readout-box laser-off" id="cr-laser-box">
+              <div class="cr-label">Laser</div>
+              <div class="cr-val" id="cr-laser">OFF</div>
+              <div class="cr-sub">Pin 7</div>
+            </div>
+          </div>
+
+          <!-- Step size -->
+          <div class="step-selector">
+            <span class="step-label">Step (µs):</span>
+            <button class="step-btn" id="step-10" onclick="setStep(10)">10</button>
+            <button class="step-btn active" id="step-25" onclick="setStep(25)">25</button>
+            <button class="step-btn" id="step-50" onclick="setStep(50)">50</button>
+            <button class="step-btn" id="step-100" onclick="setStep(100)">100</button>
+          </div>
+
+          <!-- Nudge controls -->
+          <div class="calib-axes">
+            <!-- Pan axis -->
+            <div class="calib-axis-block">
+              <div class="calib-axis-title">⟷ Pan &mdash; Pin 5</div>
+              <div class="calib-nudge-row">
+                <button class="nudge-btn large" id="pan-minus" onclick="nudge(-getStep(),0)"
+                  title="Pan Left (lower µs)">◀</button>
+                <div class="nudge-angle-display" id="nd-pan">1500</div>
+                <button class="nudge-btn large" id="pan-plus" onclick="nudge(+getStep(),0)"
+                  title="Pan Right (higher µs)">▶</button>
+              </div>
+            </div>
+            <!-- Tilt axis -->
+            <div class="calib-axis-block">
+              <div class="calib-axis-title">↕ Tilt &mdash; Pin 3 · ±15° max</div>
+              <div class="calib-nudge-row" style="flex-direction:column; gap:6px;">
+                <button class="nudge-btn large" id="tilt-plus" onclick="nudge(0,+getStep())"
+                  title="Tilt Up (higher µs)">▲</button>
+                <div class="nudge-angle-display" id="nd-tilt">2000</div>
+                <button class="nudge-btn large" id="tilt-minus" onclick="nudge(0,-getStep())"
+                  title="Tilt Down (lower µs)">▼</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Direct µs input -->
+          <div class="calib-direct">
+            <div class="calib-direct-row">
+              <span class="calib-direct-label">Pan µs</span>
+              <input class="calib-input" id="inp-pan" type="number" min="600" max="2400" placeholder="600–2400" />
+            </div>
+            <div class="calib-direct-row">
+              <span class="calib-direct-label">Tilt µs</span>
+              <input class="calib-input" id="inp-tilt" type="number" min="1835" max="2165" placeholder="1835–2165" />
+            </div>
+          </div>
+
+          <!-- Action buttons -->
+          <div class="calib-actions">
+            <button class="calib-btn go" onclick="sendCalibrate()">🎯 Set µs</button>
+            <button class="calib-btn laser-toggle" id="laser-btn" onclick="toggleLaser()">🔴 Laser OFF</button>
+            <button class="calib-btn reset" onclick="sendReset()">⟳ Centre</button>
+            <button class="calib-btn refresh" onclick="refreshState()">↻ Sync</button>
+          </div>
+
+          <!-- Keyboard hint -->
+          <div class="kbd-hint">
+            Keyboard: <span class="kbd">←</span><span class="kbd">→</span> Pan &nbsp;
+            <span class="kbd">↑</span><span class="kbd">↓</span> Tilt &nbsp;
+            <span class="kbd">L</span> Laser &nbsp;
+            <span class="kbd">R</span> Reset &nbsp;
+            <span class="kbd">[</span><span class="kbd">]</span> Step µs
+          </div>
+        </div>
+
+        <!-- Info Strip -->
+        <div class="info-strip">
+          <strong>Detectable species:</strong> Macaque, Baboon, Langur, Marmoset, Spider Monkey, Howler Monkey,
+          Capuchin,
+          Squirrel Monkey, Patas Monkey, Proboscis Monkey, Colobus, Gelada, and more.
+          Model: <strong>MobileNet V2</strong> trained on ImageNet (1000 classes).
+        </div>
+      </div>
+    </div>
+
+  </div> <!-- End Dashboard Content -->
+
+  <script>
+    // ─── State ───────────────────────────────────────────────────────────────
+    let model = null;
+    let stream = null;
+    let autoInterval = null;
+    let isAutoMode = false;
+    let lastDetectionTime = 0;
+    const COOLDOWN_MS = 3000; // 3 second cooldown for signals to ESP
+
+    // All monkey-related class names in ImageNet / MobileNet
+    const MONKEY_KEYWORDS = [
+      'macaque', 'monkey', 'baboon', 'langur', 'marmoset',
+      'spider monkey', 'howler monkey', 'capuchin', 'squirrel monkey',
+      'patas', 'proboscis', 'colobus', 'gelada', 'mandrill',
+      'guenon', 'vervet', 'tamarin', 'siamang', 'gibbon',
+      'gorilla', 'chimpanzee', 'orangutan', 'bonobo', 'ape',
+      'primate', 'lemur', 'tarsier', 'slow loris'
+    ];
+
+    // ─── Quadrant labels ─────────────────────────────────────────────────────
+    //
+    //   Camera frame (mirrored) divided into 4 quadrants:
+    //
+    //   ┌──────────┬──────────┐
+    //   │  Q1 ↖   │   Q2 ↗  │
+    //   │ Top-Left │Top-Right │
+    //   ├──────────┼──────────┤
+    //   │  Q3 ↙   │   Q4 ↘  │
+    //   │Bot-Left  │Bot-Right │
+    //   └──────────┴──────────┘
+    //
+    //   Servo 1 (Pan):  LEFT  for Q1,Q3  |  RIGHT for Q2,Q4
+    //   Servo 2 (Tilt): UP    for Q1,Q2  |  DOWN  for Q3,Q4
+    //
+    const QUADRANT_LABELS = {
+      1: '↖ Q1 Top-Left — Pan LEFT + Tilt UP',
+      2: '↗ Q2 Top-Right — Pan RIGHT + Tilt UP',
+      3: '↙ Q3 Bottom-Left — Pan LEFT + Tilt DOWN',
+      4: '↘ Q4 Bottom-Right — Pan RIGHT + Tilt DOWN',
+    };
+
+    // ─── Estimate monkey position using canvas sampling ───────────────────────
+    //
+    // MobileNet classifies the whole frame, so we don't get a bounding box.
+    // We sample a small canvas patch from each quadrant and score how well each
+    // quadrant's centre patch matches the top monkey prediction.  The quadrant
+    // whose centre region yields the highest monkey-class probability is chosen.
+    // This is a heuristic — in practice it works best with high-contrast backgrounds.
+    //
+    async function estimateMonkeyQuadrant() {
+      const video = document.getElementById('camera-feed');
+      const W = video.videoWidth || 640;
+      const H = video.videoHeight || 360;
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;   // small patch for speed
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+
+      // ── Fine-grained grid search ──────────────────────────────────────────
+      // Instead of sampling only 4 quadrant midpoints, we scan a 5×4 grid of
+      // 20 overlapping patches.  The patch with the highest monkey-class score
+      // is our best estimate of where the monkey's face actually is.
+      //
+      // The camera feed is CSS-mirrored (scaleX(-1)), so the raw pixel buffer
+      // is horizontally flipped relative to the visual display.  We iterate
+      // over RAW pixel positions, then convert the winner to VISUAL coords for
+      // quadrant assignment and dot placement.
+      const GRID_COLS = 5;
+      const GRID_ROWS = 4;
+      const patchW = Math.round(W * 0.32);   // patch covers ~1/3 width
+      const patchH = Math.round(H * 0.32);
+
+      let bestRawX = Math.round(W / 2);
+      let bestY = Math.round(H / 2);
+      let bestProb = -1;
+
+      for (let row = 0; row < GRID_ROWS; row++) {
+        for (let col = 0; col < GRID_COLS; col++) {
+          // Centre of this patch in the RAW (un-mirrored) pixel buffer
+          const cx = Math.round(W * (col + 0.5) / GRID_COLS);
+          const cy = Math.round(H * (row + 0.5) / GRID_ROWS);
+
+          const sx = Math.max(0, cx - patchW / 2);
+          const sy = Math.max(0, cy - patchH / 2);
+          const sw = Math.min(patchW, W - sx);
+          const sh = Math.min(patchH, H - sy);
+
+          ctx.drawImage(video, sx, sy, sw, sh, 0, 0, 64, 64);
+
+          try {
+            const preds = await model.classify(canvas, 3);
+            const monkeyScore = preds
+              .filter(p => isMonkey(p.className))
+              .reduce((sum, p) => sum + p.probability, 0);
+
+            if (monkeyScore > bestProb) {
+              bestProb = monkeyScore;
+              bestRawX = cx;
+              bestY = cy;
+            }
+          } catch (_) { /* skip patch */ }
+        }
+      }
+
+      // ── Map raw winner → visual quadrant ──────────────────────────────────
+      // Because the camera is horizontally mirrored, visual X = W - rawX.
+      const visualX = W - bestRawX;
+      const isLeft = visualX <= W / 2;
+      const isTop = bestY <= H / 2;
+      const quadrant = isLeft && isTop ? 1   // visual Top-Left
+        : !isLeft && isTop ? 2   // visual Top-Right
+          : isLeft ? 3   // visual Bot-Left
+            : 4;  // visual Bot-Right
+
+      // Return RAW px so the existing dot-placement code (which does 1-nx to
+      // mirror X) lands the crosshair on the correct visual position.
+      return {
+        quadrant,
+        px: bestRawX,
+        py: bestY,
+        nx: bestRawX / W,   // dot placement uses (1-nx)*100% to mirror
+        ny: bestY / H,
+        frameW: W,
+        frameH: H,
+      };
+    }
+
+    // ─── Particles ────────────────────────────────────────────────────────────
+    (function createParticles() {
+      const container = document.getElementById('particles');
+      for (let i = 0; i < 30; i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        p.style.left = Math.random() * 100 + '%';
+        p.style.animationDuration = (6 + Math.random() * 12) + 's';
+        p.style.animationDelay = (Math.random() * 12) + 's';
+        p.style.width = p.style.height = (1 + Math.random() * 3) + 'px';
+        container.appendChild(p);
+      }
+    })();
+
+    // ─── Load Model ───────────────────────────────────────────────────────────
+    async function loadModel() {
+      setStatus('loading', 'Loading MobileNet AI model...');
+      try {
+        model = await mobilenet.load({ version: 2, alpha: 1.0 });
+        setStatus('ready', 'AI model ready — open camera to begin');
+        hideLoadingOverlay();
+        document.getElementById('btn-start-camera').disabled = false;
+      } catch (err) {
+        setStatus('error', 'Failed to load model. Check internet connection.');
+        hideLoadingOverlay();
+        console.error(err);
+      }
+    }
+
+    function hideLoadingOverlay() {
+      document.getElementById('loading-overlay').classList.add('hidden');
+    }
+
+    // ─── Camera ───────────────────────────────────────────────────────────────
+    async function startCamera() {
+      try {
+        setStatus('loading', 'Requesting camera access...');
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        const video = document.getElementById('camera-feed');
+        video.srcObject = stream;
+        video.onloadedmetadata = () => {
+          document.getElementById('video-placeholder').style.display = 'none';
+          document.getElementById('scan-overlay').classList.add('active');
+          // Show quadrant grid immediately when camera starts
+          document.getElementById('quadrant-grid').classList.add('active');
+          setStatus('camera', 'Camera active — ready to detect');
+          document.getElementById('btn-detect').disabled = false;
+          document.getElementById('btn-auto').disabled = false;
+          document.getElementById('btn-stop').disabled = false;
+          document.getElementById('btn-start-camera').disabled = true;
+        };
+      } catch (err) {
+        console.error(err);
+        if (err.name === 'NotAllowedError') {
+          setStatus('error', 'Camera permission denied. Please allow camera access and reload.');
+        } else if (err.name === 'NotFoundError') {
+          setStatus('error', 'No camera found on this device.');
+        } else {
+          setStatus('error', 'Could not access camera: ' + err.message);
+        }
+      }
+    }
+
+    function stopCamera() {
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+      }
+      if (autoInterval) { clearInterval(autoInterval); autoInterval = null; }
+      isAutoMode = false;
+
+      const video = document.getElementById('camera-feed');
+      video.srcObject = null;
+      document.getElementById('video-placeholder').style.display = 'flex';
+      document.getElementById('scan-overlay').classList.remove('active');
+      document.getElementById('quadrant-grid').classList.remove('active');
+      document.getElementById('coord-panel').classList.remove('visible');
+      document.getElementById('btn-detect').disabled = true;
+      document.getElementById('btn-auto').disabled = true;
+      document.getElementById('btn-stop').disabled = true;
+      document.getElementById('btn-start-camera').disabled = false;
+      document.getElementById('btn-auto').innerHTML = '<span>⚡</span> Auto Mode';
+      document.getElementById('result-badge').classList.remove('show', 'monkey', 'not-monkey');
+      clearQuadrantUI();
+      setStatus('ready', 'Camera stopped — click Open Camera to restart');
+      resetResultPanel();
+    }
+
+    // ─── Detection ────────────────────────────────────────────────────────────
+    async function detect() {
+      if (!model || !stream) return;
+
+      const video = document.getElementById('camera-feed');
+      if (video.readyState < 2) return;
+
+      setStatus('loading', 'Analyzing frame...');
+
+      try {
+        const predictions = await model.classify(video, 5);
+        await displayResults(predictions);
+        setStatus('camera', 'Detection complete — ready to scan again');
+      } catch (e) {
+        console.error(e);
+        setStatus('error', 'Detection error: ' + e.message);
+      }
+    }
+
+    function isMonkey(className) {
+      const lower = className.toLowerCase();
+      return MONKEY_KEYWORDS.some(kw => lower.includes(kw));
+    }
+
+    async function displayResults(predictions) {
+      const panel = document.getElementById('result-panel');
+      const badge = document.getElementById('result-badge');
+
+      // Check if any top prediction is a monkey
+      const monkeyPrediction = predictions.find(p => isMonkey(p.className));
+      const topPrediction = predictions[0];
+      const detectedMonkey = !!monkeyPrediction;
+
+      // ── Clear quadrant UI ──────────────────────────────────────────────────
+      clearQuadrantUI();
+
+      // Badge on video
+      badge.classList.remove('show', 'monkey', 'not-monkey');
+      void badge.offsetWidth; // reflow for animation
+      if (detectedMonkey) {
+        badge.textContent = '🐒 MONKEY DETECTED';
+        badge.classList.add('show', 'monkey');
+      } else {
+        badge.textContent = '❌ NO MONKEY';
+        badge.classList.add('show', 'not-monkey');
+      }
+
+      // ── Determine quadrant if monkey found ────────────────────────────────
+      let quadrantResult = null;
+      if (detectedMonkey) {
+        setStatus('loading', 'Scanning quadrants for monkey position...');
+        quadrantResult = await estimateMonkeyQuadrant();
+        showQuadrantUI(quadrantResult);
+      }
+
+      // Panel
+      panel.className = 'result-panel ' + (detectedMonkey ? 'monkey-detected' : 'not-detected');
+
+      const mainPred = monkeyPrediction || topPrediction;
+      const confidence = (mainPred.probability * 100).toFixed(1);
+
+      const quadrantHtml = quadrantResult ? `
+        <div style="margin-top:12px; padding:10px 14px;
+                    background:rgba(74,222,128,0.07); border:1px solid rgba(74,222,128,0.25);
+                    border-radius:10px; font-size:0.83rem; color:var(--accent-sage);
+                    display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+          <span>🎯 <strong>Quadrant ${quadrantResult.quadrant}</strong> — ${QUADRANT_LABELS[quadrantResult.quadrant]}</span>
+          <span style="color:rgba(74,222,128,0.7); font-size:0.78rem;">
+            📍 X: <strong>${quadrantResult.px}px</strong>
+            &nbsp;Y: <strong>${quadrantResult.py}px</strong>
+            &nbsp;(frame ${quadrantResult.frameW}×${quadrantResult.frameH})
+          </span>
+        </div>` : '';
+
+      let html = `
+        <div class="result-content">
+          <div class="result-verdict">
+            <div class="verdict-icon">${detectedMonkey ? '🐒' : '🚫'}</div>
+            <div class="verdict-text">
+              <h2 class="${detectedMonkey ? 'is-monkey' : 'not-monkey'}">
+                ${detectedMonkey ? '✅ Monkey Detected!' : '❌ No Monkey Found'}
+              </h2>
+              <p>${detectedMonkey
+          ? `Identified as <strong>${formatLabel(mainPred.className)}</strong> with ${confidence}% confidence`
+          : `Top match: <strong>${formatLabel(topPrediction.className)}</strong> (${(topPrediction.probability * 100).toFixed(1)}%)`
+        }</p>
+            </div>
+          </div>
+          ${quadrantHtml}
+          <div class="predictions" style="margin-top:12px">
+            ${predictions.map((p, i) => `
+              <div class="prediction-item">
+                <div class="prediction-header">
+                  <span class="prediction-label">${isMonkey(p.className) ? '🐒 ' : ''}${formatLabel(p.className)}</span>
+                  <span class="prediction-prob">${(p.probability * 100).toFixed(1)}%</span>
+                </div>
+                <div class="prediction-bar-bg">
+                  <div class="prediction-bar-fill ${i > 0 ? 'secondary' : ''}"
+                       style="width: ${(p.probability * 100).toFixed(1)}%"></div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      panel.innerHTML = html;
+
+      // Card glow effect
+      const card = document.getElementById('main-card');
+      card.style.boxShadow = detectedMonkey
+        ? '0 0 60px rgba(74, 222, 128, 0.15)'
+        : '0 0 60px rgba(248, 113, 113, 0.1)';
+      setTimeout(() => { card.style.boxShadow = ''; }, 3000);
+
+      // 🐒 Send servo command to Flask server if monkey detected & cooldown passed
+      if (detectedMonkey && quadrantResult) {
+        const now = Date.now();
+        if (now - lastDetectionTime > COOLDOWN_MS) {
+          lastDetectionTime = now;
+          sendSignalToFlask(quadrantResult);
+        }
+      }
+    }
+
+    // ─── Quadrant UI helpers ──────────────────────────────────────────────────
+    const SERVO_MAP = {
+      1: { pan: 'LEFT', tilt: 'UP' },
+      2: { pan: 'RIGHT', tilt: 'UP' },
+      3: { pan: 'LEFT', tilt: 'DOWN' },
+      4: { pan: 'RIGHT', tilt: 'DOWN' },
+    };
+    const DIR_MAP = {
+      1: '↖ Pan LEFT + Tilt UP',
+      2: '↗ Pan RIGHT + Tilt UP',
+      3: '↙ Pan LEFT + Tilt DOWN',
+      4: '↘ Pan RIGHT + Tilt DOWN',
+    };
+
+    function showQuadrantUI({ quadrant, px, py, nx, ny, frameW, frameH }) {
+      const q = quadrant;
+
+      // 1. Highlight quadrant cell in the video overlay
+      for (let i = 1; i <= 4; i++)
+        document.getElementById(`qcell-${i}`).classList.toggle('active-q', i === q);
+
+      // 2. Position crosshair dot
+      //    Video is CSS-mirrored (scaleX(-1)), so flip X axis for display
+      const dot = document.getElementById('monkey-dot');
+      dot.style.left = ((1 - nx) * 100) + '%';
+      dot.style.top = (ny * 100) + '%';
+      dot.classList.add('show');
+
+      // 3. Update coordinate HUD (top-left of video)
+      const hud = document.getElementById('coord-hud');
+      document.getElementById('hud-x').textContent = `${px}px`;
+      document.getElementById('hud-y').textContent = `${py}px`;
+      document.getElementById('hud-q').textContent = `Q${q} — ${DIR_MAP[q]}`;
+      hud.classList.add('show');
+
+      // 4. Direction badge at bottom of video
+      const qBadge = document.getElementById('quadrant-badge');
+      qBadge.textContent = `Q${q}  ${DIR_MAP[q]}`;
+      qBadge.classList.add('show');
+
+      // 5. Fill the coordinate info panel below the video
+      const srv = SERVO_MAP[q];
+      const panel = document.getElementById('coord-panel');
+      panel.classList.add('visible');
+
+      document.getElementById('cpx-x').textContent = px + 'px';
+      document.getElementById('cpx-y').textContent = py + 'px';
+      document.getElementById('cpx-q').textContent = 'Q' + q;
+      document.getElementById('cpx-qlabel').textContent = DIR_MAP[q].replace(/^[↖↗↙↘] /, '');
+      document.getElementById('cpx-servo').textContent = `${srv.pan} / ${srv.tilt}`;
+      document.getElementById('cpx-servo-sub').textContent = `Pan ${srv.pan}  •  Tilt ${srv.tilt}`;
+
+      // Highlight active coord boxes
+      ['cb-x', 'cb-y', 'cb-q', 'cb-servo'].forEach(id =>
+        document.getElementById(id).classList.add('active'));
+
+      // Highlight mini diagram cell
+      for (let i = 1; i <= 4; i++)
+        document.getElementById(`qd-${i}`).classList.toggle('active', i === q);
+    }
+
+    function clearQuadrantUI() {
+      // Reset cell highlights (keep grid visible — it's always shown)
+      for (let i = 1; i <= 4; i++) {
+        document.getElementById(`qcell-${i}`).classList.remove('active-q');
+        const qdEl = document.getElementById(`qd-${i}`);
+        if (qdEl) qdEl.classList.remove('active');
+      }
+      // Hide dot, HUD badge
+      const dot = document.getElementById('monkey-dot');
+      dot.classList.remove('show');
+      dot.style.display = '';
+      document.getElementById('coord-hud').classList.remove('show');
+      document.getElementById('quadrant-badge').classList.remove('show');
+      // Reset coord panel boxes (keep panel visible if it was shown)
+      ['cb-x', 'cb-y', 'cb-q', 'cb-servo'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('active');
+      });
+    }
+
+    async function sendSignalToFlask({ quadrant, px, py, nx, ny }) {
+      try {
+        const response = await fetch('http://localhost:5000/monkey-detected', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ quadrant, x: nx, y: ny, px, py }),
+        });
+        const data = await response.json();
+        console.log('Flask Response:', data);
+        if (data.status === 'success') {
+          setStatus('camera', `🎯 Servo → Q${quadrant} ${DIR_MAP[quadrant]}`);
+          setTimeout(() => setStatus('camera', 'Camera active — ready to detect'), 2500);
+        }
+      } catch (err) {
+        console.error('Failed to contact Flask server:', err);
+      }
+    }
+
+    function formatLabel(label) {
+      return label.split(',')[0].trim()
+        .replace(/_/g, ' ')
+        .replace(/\b\w/g, c => c.toUpperCase());
+    }
+
+    function resetResultPanel() {
+      const panel = document.getElementById('result-panel');
+      panel.className = 'result-panel';
+      panel.innerHTML = `
+        <div class="result-idle">
+          <span class="emoji">🐒</span>
+          <p>Open your camera and click <strong>Detect Monkey</strong> to analyze</p>
+        </div>`;
+      // Hide coord panel on reset
+      const cp = document.getElementById('coord-panel');
+      if (cp) cp.classList.remove('visible');
+    }
+
+    // ─── Auto Mode ────────────────────────────────────────────────────────────
+    function toggleAuto() {
+      isAutoMode = !isAutoMode;
+      const btn = document.getElementById('btn-auto');
+      if (isAutoMode) {
+        btn.innerHTML = '<span>⏸</span> Stop Auto';
+        btn.style.background = 'rgba(250, 204, 21, 0.1)';
+        btn.style.color = '#facc15';
+        btn.style.borderColor = 'rgba(250, 204, 21, 0.3)';
+        autoInterval = setInterval(() => detect(), 1800);
+        detect(); // detect immediately
+      } else {
+        btn.innerHTML = '<span>⚡</span> Auto Mode';
+        btn.style.background = '';
+        btn.style.color = '';
+        btn.style.borderColor = '';
+        clearInterval(autoInterval);
+        autoInterval = null;
+      }
+    }
+
+    // ─── Status Helper ────────────────────────────────────────────────────────
+    function setStatus(type, message) {
+      const dot = document.getElementById('status-dot');
+      const text = document.getElementById('status-text');
+      dot.className = 'status-dot ' + type;
+      text.textContent = message;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // ─── CALIBRATION PANEL ────────────────────────────────────────────────────
+    // ═══════════════════════════════════════════════════════════════════════════
+
+    // Servo constants (must match server.py / Arduino)
+    const TURRET_CONST = {
+      PAN_CENTER: 1500,
+      TILT_CENTER: 2000,
+      PAN_MIN: 600,
+      PAN_MAX: 2400,
+      TILT_MIN: 1835,   // 2000 - 15 * 11
+      TILT_MAX: 2165,   // 2000 + 15 * 11
+    };
+
+    // Local mirror of Arduino state (µs values)
+    const turret = {
+      pan: TURRET_CONST.PAN_CENTER,
+      tilt: TURRET_CONST.TILT_CENTER,
+      laser: false,
+      connected: false,
+    };
+    let stepSize = 25;    // default nudge step in µs
+    let laserState = false;
+
+    function updateCalibUI() {
+      document.getElementById('cr-pan').textContent = turret.pan + 'µs';
+      document.getElementById('cr-tilt').textContent = turret.tilt + 'µs';
+      document.getElementById('cr-laser').textContent = turret.laser ? 'ON' : 'OFF';
+      document.getElementById('nd-pan').textContent = turret.pan + 'µs';
+      document.getElementById('nd-tilt').textContent = turret.tilt + 'µs';
+
+      const laserBox = document.getElementById('cr-laser-box');
+      laserBox.className = 'calib-readout-box ' + (turret.laser ? 'laser-on' : 'laser-off');
+
+      const laserBtn = document.getElementById('laser-btn');
+      laserBtn.textContent = turret.laser ? '🔴 Laser ON' : '⚫ Laser OFF';
+      laserBtn.className = 'calib-btn laser-toggle ' + (turret.laser ? 'on' : '');
+
+      const dot = document.getElementById('calib-conn-dot');
+      const label = document.getElementById('calib-conn-label');
+      dot.className = 'calib-conn-dot ' + (turret.connected ? 'connected' : 'error');
+      label.textContent = turret.connected ? 'COM5 Connected' : 'Not connected';
+      label.style.color = turret.connected
+        ? 'rgba(74,222,128,0.7)' : 'rgba(248,113,113,0.7)';
+    }
+
+    function parseTurretResponse(data) {
+      // Server returns pan_us / tilt_us
+      if (data.pan_us !== undefined) turret.pan = data.pan_us;
+      if (data.tilt_us !== undefined) turret.tilt = data.tilt_us;
+      // Legacy: plain pan/tilt if µs version not present
+      if (data.pan_us === undefined && data.pan !== undefined) turret.pan = data.pan;
+      if (data.tilt_us === undefined && data.tilt !== undefined) turret.tilt = data.tilt;
+      if (data.laser !== undefined) turret.laser = data.laser;
+      if (data.connected !== undefined) turret.connected = data.connected;
+      updateCalibUI();
+    }
+
+    async function calibFetch(path, body = {}) {
+      try {
+        const r = await fetch(`http://localhost:5000${path}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const data = await r.json();
+        parseTurretResponse(data);
+        turret.connected = true;
+        return data;
+      } catch (e) {
+        turret.connected = false;
+        updateCalibUI();
+        console.error('Calibration fetch error:', e);
+        return null;
+      }
+    }
+
+    async function nudge(panDelta, tiltDelta) {
+      const data = await calibFetch('/nudge', { pan_delta: panDelta, tilt_delta: tiltDelta });
+      if (data) {
+        const dir = panDelta > 0 ? '▶' : panDelta < 0 ? '◀' : tiltDelta > 0 ? '▲' : '▼';
+        setStatus('camera', `${dir} Turret → Pan:${turret.pan}µs Tilt:${turret.tilt}µs`);
+      }
+    }
+
+    async function sendCalibrate() {
+      const panVal = document.getElementById('inp-pan').value;
+      const tiltVal = document.getElementById('inp-tilt').value;
+      const body = {};
+      if (panVal !== '') body.pan_us = Math.max(TURRET_CONST.PAN_MIN, Math.min(TURRET_CONST.PAN_MAX, parseInt(panVal)));
+      if (tiltVal !== '') body.tilt_us = Math.max(TURRET_CONST.TILT_MIN, Math.min(TURRET_CONST.TILT_MAX, parseInt(tiltVal)));
+      if (!Object.keys(body).length) return;
+      await calibFetch('/calibrate', body);
+      document.getElementById('inp-pan').value = '';
+      document.getElementById('inp-tilt').value = '';
+      setStatus('camera', `🎯 Set → Pan:${turret.pan}µs Tilt:${turret.tilt}µs`);
+    }
+
+    async function toggleLaser() {
+      laserState = !laserState;
+      await calibFetch('/laser', { on: laserState });
+    }
+
+    async function sendReset() {
+      await calibFetch('/reset');
+      setStatus('camera', `⟳ Centred — Pan:${TURRET_CONST.PAN_CENTER}µs Tilt:${TURRET_CONST.TILT_CENTER}µs, Laser OFF`);
+    }
+
+    async function refreshState() {
+      try {
+        const r = await fetch('http://localhost:5000/state');
+        const data = await r.json();
+        // Update constants from server if available
+        if (data.pan_min) TURRET_CONST.PAN_MIN = data.pan_min;
+        if (data.pan_max) TURRET_CONST.PAN_MAX = data.pan_max;
+        if (data.tilt_min) TURRET_CONST.TILT_MIN = data.tilt_min;
+        if (data.tilt_max) TURRET_CONST.TILT_MAX = data.tilt_max;
+        parseTurretResponse(data);
+        setStatus('camera', `↻ Synced — Pan:${turret.pan}µs Tilt:${turret.tilt}µs`);
+      } catch (e) {
+        turret.connected = false;
+        updateCalibUI();
+      }
+    }
+
+    function getStep() { return stepSize; }
+    function setStep(s) {
+      stepSize = s;
+      [10, 25, 50, 100].forEach(v => {
+        const el = document.getElementById(`step-${v}`);
+        if (el) el.className = 'step-btn' + (v === s ? ' active' : '');
+      });
+    }
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      const s = getStep();
+      switch (e.key) {
+        case 'ArrowLeft': e.preventDefault(); nudge(-s, 0); break;
+        case 'ArrowRight': e.preventDefault(); nudge(+s, 0); break;
+        case 'ArrowUp': e.preventDefault(); nudge(0, +s); break;
+        case 'ArrowDown': e.preventDefault(); nudge(0, -s); break;
+        case 'l': case 'L': toggleLaser(); break;
+        case 'r': case 'R': sendReset(); break;
+        case '[': setStep([10, 25, 50, 100].filter(v => v < stepSize).pop() || 10); break;
+        case ']': setStep([10, 25, 50, 100].filter(v => v > stepSize).shift() || 100); break;
+      }
+    });
+
+    setInterval(refreshState, 5000);
+    window.addEventListener('DOMContentLoaded', () => { setTimeout(refreshState, 1500); });
+
+    function handleLogin() {
+      const user = document.getElementById('username').value;
+      const pass = document.getElementById('password').value;
+      const errorEl = document.getElementById('login-error');
+
+      if (user === 'admin' && pass === 'adwin') {
+        document.getElementById('login-container').style.display = 'none';
+        document.getElementById('dashboard-content').style.display = 'block';
+        errorEl.style.display = 'none';
+
+        // Start model loading only after login
+        document.getElementById('loading-overlay').classList.remove('hidden');
+        loadModel();
+
+        // Start sync
+        setTimeout(refreshState, 1500);
+      } else {
+        errorEl.style.display = 'block';
+      }
+    }
+
+    function handleLogout() {
+      window.location.reload();
+    }
+
+    // Direct login on Enter key
+    document.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter' && document.getElementById('login-container').style.display !== 'none') {
+        handleLogin();
+      }
+    });
+
+    // ─── Init ─────────────────────────────────────────────────────────────────
+    window.addEventListener('DOMContentLoaded', () => {
+      // Check if browser supports getUserMedia
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setStatus('error', 'Camera not supported in this browser. Use Chrome or Firefox.');
+        hideLoadingOverlay();
+        return;
+      }
+      // Note: loadModel() is now called from handleLogin()
+    });
+  </script>
+</body>
+
+</html>

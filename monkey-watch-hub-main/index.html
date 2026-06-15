@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>🐒 MonkeyVision — Campus Security System</title>
+    <meta name="description" content="AI-powered real-time monkey detection and laser turret tracking system for campus security. Powered by TensorFlow.js and MobileNet." />
+    <meta name="author" content="MonkeyVision" />
+
+    <meta property="og:title" content="MonkeyVision — Campus Security" />
+    <meta property="og:description" content="AI-powered real-time monkey detection and laser turret tracking system." />
+    <meta property="og:type" content="website" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- TensorFlow.js + MobileNet via CDN (required for AI inference) -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.15.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.0/dist/mobilenet.min.js"></script>
+  </head>
+
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
